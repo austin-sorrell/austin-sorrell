@@ -1,5 +1,5 @@
 import math
-import struct
+from PIL import Image, ImageDraw  # pip install Pillow
 from pathlib import Path
 
 # Original ASCII globe renderer. Geographic outlines are intentionally simplified.
@@ -37,85 +37,84 @@ def inside(x,y,poly):
         px,py=qx,qy
     return flag
 
-COLORS=[(13,17,23),(28,69,86),(35,91,112),(48,116,139),(66,149,172),(92,186,202),(144,214,222),
-        (34,79,59),(44,112,77),(65,145,94),(89,184,116),(130,220,153),(182,243,190),(221,252,224)]
-COLORS += [(0,0,0)]*(16-len(COLORS))
-W,H=400,320
-CW,CH=7,10
-RADIUS=143
-XC,YC=W/2,H/2
-N_FRAMES=100
+# Glyphs ordered by actual ink coverage in this bitmap font.
+RAMP = ".:+*#@"
+W, H = 400, 320
+R = 143
+CW, CH = 6, 9
+FRAMES = 160
+BG = "#0d1117"
+SEA = ["#587893", "#7393ad", "#88abc6", "#a0c1d7"]
+LAND = ["#589d90", "#6eb7a4", "#88d0b6", "#ade8ce"]
+INK = {g: [(x-2, y-3) for y, row in enumerate(rows)
+           for x, bit in enumerate(row) if bit == "1"]
+       for g, rows in GLYPHS.items()}
+assert sorted(RAMP, key=lambda g: len(INK[g])) == list(RAMP)
 
-def render(frame):
-    pixels=bytearray(W*H)
-    angle=math.radians(-75)+2*math.pi*frame/N_FRAMES
-    tilt=math.radians(13)
-    for cy in range(1,H//CH-1):
-        for cx in range(1,W//CW-1):
-            x=(cx*CW+3-XC)/RADIUS
-            y=(YC-cy*CH-4)/RADIUS
-            if x*x+y*y>1:
+
+def globe():
+    # Sample in pixel coordinates so unequal cell dimensions preserve the circle.
+    tilt = math.radians(13)
+    for dy in range(-15, 16):
+        for dx in range(-23, 24):
+            u, v = dx * CW / R, dy * CH / R
+            if u*u + v*v > 0.95:
                 continue
-            z=math.sqrt(max(0,1-x*x-y*y))
-            vy=y*math.cos(tilt)+z*math.sin(tilt)
-            vz=z*math.cos(tilt)-y*math.sin(tilt)
-            lat=math.degrees(math.asin(max(-1,min(1,vy))))
-            lon=(math.degrees(math.atan2(x,vz)+angle)+180)%360-180
-            land=any(inside(lon,lat,p) for p in CONTINENTS)
-            shade=max(0,min(1,0.60*z-0.33*x+0.25*y+0.30))
-            if land:
-                marks=':+*#%@'
-                g=marks[min(5,int(shade*6))]
-                c=7+min(6,int(shade*7))
-            else:
-                marks='..::-=+'
-                g=marks[min(6,int(shade*7))]
-                c=1+min(5,int(shade*6))
-            for yy,row in enumerate(GLYPHS[g]):
-                for xx,b in enumerate(row):
-                    if b=='1':
-                        pixels[(cy*CH+yy)*W+cx*CW+xx]=c
-    return pixels
+            z = math.sqrt(1 - u*u - v*v)
+            lat = math.degrees(math.asin(v*math.cos(tilt) + z*math.sin(tilt)))
+            lon = math.degrees(math.atan2(u, z*math.cos(tilt) - v*math.sin(tilt)))
+            light = max(0, min(1, 0.67*z - 0.34*u + 0.32*v + 0.15))
+            level = min(3, int(light*4))
+            yield W//2 + dx*CW, H//2 - dy*CH, lon, lat, level
 
-def lzw(data):
-    # Lossless GIF LZW encoding with a fixed four-bit color palette.
-    min_code=4; clear=16; stop=17; n=18; width=5
-    bits=0; acc=0; out=bytearray(); dic={}
-    def emit(code):
-        nonlocal bits,acc
-        acc|=code<<bits; bits+=width
-        while bits>=8:
-            out.append(acc&255);acc>>=8;bits-=8
-    emit(clear); prev=data[0]
-    for k in data[1:]:
-        key=(prev,k)
-        if key in dic:
-            prev=dic[key];continue
-        emit(prev)
-        if n==(1<<width) and width<12:width+=1
-        if n<4096:
-            dic[key]=n;n+=1
-        else:
-            emit(clear);dic.clear();n=18;width=5
-        prev=k
-    emit(prev)
-    if n==(1<<width) and width<12:width+=1
-    emit(stop)
-    if bits:out.append(acc&255)
-    return bytes([min_code])+b''.join(bytes([len(out[i:i+255])])+out[i:i+255] for i in range(0,len(out),255))+b'\x00'
 
-def main():
-    dst=Path(__file__).with_name('earth.gif')
-    with dst.open('wb') as f:
-        f.write(b'GIF89a'+struct.pack('<HHBBB',W,H,0xF3,0,0))
-        f.write(bytes(c for rgb in COLORS for c in rgb))
-        f.write(b'\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00')
-        for i in range(N_FRAMES):
-            f.write(b'\x21\xf9\x04\x04'+struct.pack('<H',14)+b'\x00\x00')
-            f.write(b'\x2c'+struct.pack('<HHHHB',0,0,W,H,0))
-            f.write(lzw(render(i)))
-        f.write(b'\x3b')
-    print(dst, dst.stat().st_size)
+def meteor(draw, frame):
+    # One short pass behind the upper left limb on each rotation.
+    t = (frame - 50) / 12
+    if not 0 < t < 1:
+        return
+    x, y = round(156 - 143*t), round(3 + 93*t)
+    for k in range(39, -1, -1):
+        fade = (1-k/40)**2 * min(1, 5*t, 4*(1-t))
+        color = tuple(round(b + (255-b)*fade) for b in (13, 17, 23))
+        draw.point((x+k, y-round(k*0.65)), color)
+        if k == 0:
+            draw.line((x-1,y,x+1,y), color)
+            draw.line((x,y-1,x,y+1), color)
 
-if __name__=='__main__':
-    main()
+
+def silhouette():
+    disk = Image.new("RGB", (W,H), BG)
+    for y in range(H):
+        for x in range(W):
+            radius = math.hypot(x-W//2, y-H//2)
+            alpha = max(0, min(1, 1.35-abs(radius-R)))
+            if alpha:
+                disk.putpixel((x,y), tuple(round(b + alpha*(c-b))
+                              for b,c in zip((13,17,23), (139,176,203))))
+    return disk
+
+
+DISK = silhouette()
+
+
+def render(frame, cells):
+    image = DISK.copy()
+    draw = ImageDraw.Draw(image)
+    meteor(draw, frame)
+    angle = -75 + 360*frame/FRAMES
+    for x,y,lon,lat,level in cells:
+        longitude = (lon+angle+180)%360-180
+        land = any(inside(longitude,lat,p) for p in CONTINENTS)
+        glyph = RAMP[level + 2] if land else RAMP[(0, 1, 1, 2)[level]]
+        color = (LAND if land else SEA)[level]
+        draw.point([(x+i,y+j) for i,j in INK[glyph]], color)
+    return image
+
+
+if __name__ == "__main__":
+    cells = list(globe())
+    frames = [render(i,cells) for i in range(FRAMES)]
+    frames[0].save(Path(__file__).with_name("earth.gif"), save_all=True,
+                   append_images=frames[1:], duration=90, loop=0, disposal=1)
+
