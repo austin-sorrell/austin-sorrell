@@ -1,5 +1,3 @@
-
-
 <p align="center">
   Future Computer Engineering Student; 2027 | AI/ML | Humanoid Robotics
 </p>
