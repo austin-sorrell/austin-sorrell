@@ -1,16 +1,23 @@
-## Hi there 👋
+<h1 align="center">Austin</h1>
 
-<!--
-**im-mp3/im-mp3** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+<p align="center">
+  Future Computer Engineering Student | Hardware | Software | AI
+</p>
 
-Here are some ideas to get you started:
+<p align="center">
+  <img src="earth.gif" alt="A rotating Earth rendered using ASCII characters" width="400">
+</p>
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+## Projects
+
+| Project | Description |
+| --- | --- |
+| [RP2350 LED Controller](https://github.com/william-shou/rp2350-led-controller) | Programmable LED sequences and push-button control using a Raspberry Pi Pico 2. |
+| [RP2350 BME280 Weather Station](https://github.com/william-shou/rp2350-bme280-weather-station) | Environmental sensor readings displayed in real time on an OLED. |
+| [City-Watch](https://github.com/im-mp3/City-Watch) | Python project developed for the FutureHacks 2026 hackathon. |
+
+## What I'm exploring
+
+- Computer architecture and hardware design
+- Software development and hardware-software integration
+- Artificial intelligence and machine learning
