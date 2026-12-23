@@ -69,37 +69,21 @@ def globe():
 
 
 def meteor(draw, frame):
-    # One short pass behind the upper left limb on each rotation.
-    t = (frame - 50) / 12
+    # Keep the entire ASCII trail in the open space above and left of Earth.
+    t = (frame - 50) / 14
     if not 0 < t < 1:
         return
-    x, y = round(156 - 143*t), round(3 + 93*t)
-    for k in range(39, -1, -1):
-        fade = (1-k/40)**2 * min(1, 5*t, 4*(1-t))
+    x, y = round(86 - 83*t), round(6 + 58*t)
+    for k, glyph in enumerate("*+:..."):
+        if 7*k > 83*t:
+            break
+        fade = 0.78**k * min(1, 5*t, 4*(1-t))
         color = tuple(round(b + (255-b)*fade) for b in (13, 17, 23))
-        draw.point((x+k, y-round(k*0.65)), color)
-        if k == 0:
-            draw.line((x-1,y,x+1,y), color)
-            draw.line((x,y-1,x,y+1), color)
-
-
-def silhouette():
-    disk = Image.new("RGB", (W,H), BG)
-    for y in range(H):
-        for x in range(W):
-            radius = math.hypot(x-W//2, y-H//2)
-            alpha = max(0, min(1, 1.35-abs(radius-R)))
-            if alpha:
-                disk.putpixel((x,y), tuple(round(b + alpha*(c-b))
-                              for b,c in zip((13,17,23), (139,176,203))))
-    return disk
-
-
-DISK = silhouette()
+        draw.point([(x+7*k+i, y-5*k+j) for i,j in INK[glyph]], color)
 
 
 def render(frame, cells):
-    image = DISK.copy()
+    image = Image.new("RGB", (W,H), BG)
     draw = ImageDraw.Draw(image)
     meteor(draw, frame)
     angle = -75 + 360*frame/FRAMES
@@ -117,4 +101,5 @@ if __name__ == "__main__":
     frames = [render(i,cells) for i in range(FRAMES)]
     frames[0].save(Path(__file__).with_name("earth.gif"), save_all=True,
                    append_images=frames[1:], duration=90, loop=0, disposal=1)
+
 
