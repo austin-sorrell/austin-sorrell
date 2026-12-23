@@ -6,7 +6,6 @@
   <img src="https://raw.githubusercontent.com/im-mp3/im-mp3/82eed80a74b659afdf3d8fb6321361104769a510/earth.gif" alt="A rotating Earth rendered using ASCII characters" width="400">
 </p>
 
-<h3 align="center">Tech Stack</h3>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/python/python-original.svg" width="36" height="36" alt="Python" title="Python">&nbsp;&nbsp;
